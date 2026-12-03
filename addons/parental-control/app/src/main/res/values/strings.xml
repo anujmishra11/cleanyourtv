@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_name">Parental Control</string>
+    <string name="service_label">Parental Control Guard</string>
+    <string name="service_description">Monitors selected apps for screen time limits and PIN locks. Runs completely offline.</string>
+</resources>
