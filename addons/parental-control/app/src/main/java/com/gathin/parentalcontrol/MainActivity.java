@@ -19,7 +19,6 @@ import android.view.Gravity;
 import android.view.View;
 import android.widget.Button;
 import android.widget.FrameLayout;
-import android.widget.GridLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
@@ -36,6 +35,7 @@ import java.util.Set;
 
 /**
  * Translucent neutral-gray floating-card TV setup & Parent Control panel over the Home screen.
+ * Features a pill toggle switch for Parental Mode and a compact vertical app picker inside the same card.
  */
 public final class MainActivity extends Activity {
 
@@ -56,7 +56,10 @@ public final class MainActivity extends Activity {
     private boolean showAdvanced = false;
 
     private TextView statusBadge;
-    private Button modeChip;
+    private LinearLayout modeToggleRow;
+    private FrameLayout toggleTrack;
+    private View toggleKnob;
+    private TextView modeStateText;
     private Button appsBtn;
     private Button pinBtn;
     private TextView timeValueView;
@@ -158,18 +161,11 @@ public final class MainActivity extends Activity {
         scroll.setVerticalScrollBarEnabled(false);
 
         FrameLayout wrapper = new FrameLayout(this);
-        wrapper.setPadding(dp(40), dp(26), dp(40), dp(26));
+        wrapper.setPadding(dp(40), dp(24), dp(40), dp(24));
 
-        LinearLayout card = new LinearLayout(this);
-        card.setOrientation(LinearLayout.VERTICAL);
-        card.setPadding(dp(28), dp(22), dp(28), dp(22));
-        GradientDrawable cardBg = new GradientDrawable();
-        cardBg.setColor(0xDD18181B);
-        cardBg.setCornerRadius(dp(22));
-        cardBg.setStroke(dp(1), 0x33FFFFFF);
-        card.setBackground(cardBg);
+        LinearLayout card = makeFloatingCard();
 
-        // Header
+        // Header with Shield + Title + Pill Toggle
         LinearLayout header = new LinearLayout(this);
         header.setOrientation(LinearLayout.HORIZONTAL);
         header.setGravity(Gravity.CENTER_VERTICAL);
@@ -185,10 +181,18 @@ public final class MainActivity extends Activity {
         header.addView(title, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
 
         statusBadge = new TextView(this);
-        statusBadge.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+        statusBadge.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
         statusBadge.setTypeface(Typeface.DEFAULT_BOLD);
-        statusBadge.setPadding(dp(14), dp(6), dp(14), dp(6));
-        header.addView(statusBadge);
+        statusBadge.setPadding(dp(12), dp(5), dp(12), dp(5));
+        LinearLayout.LayoutParams sblp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        sblp.rightMargin = dp(12);
+        header.addView(statusBadge, sblp);
+
+        // Real Pill Toggle Switch
+        modeToggleRow = buildPillToggle();
+        modeToggleRow.setId(View.generateViewId());
+        header.addView(modeToggleRow);
         card.addView(header, hlp);
 
         // Permission banners if missing
@@ -199,31 +203,22 @@ public final class MainActivity extends Activity {
             card.addView(makeAlertPill("⚠  Enable 'Parental Control Guard' in Accessibility", v -> openAccessibilitySettings()));
         }
 
-        // Top control row: Mode + Apps + PIN
+        // Control row: Protected Apps + Parent PIN
         LinearLayout topControls = new LinearLayout(this);
         topControls.setOrientation(LinearLayout.HORIZONTAL);
         LinearLayout.LayoutParams tclp = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
         tclp.bottomMargin = dp(16);
 
-        modeChip = makeCardButton("", v -> {
-            draftEnabled = !draftEnabled;
-            refreshStatusAndLabels();
-        });
-        modeChip.setId(View.generateViewId());
-        LinearLayout.LayoutParams mclp = new LinearLayout.LayoutParams(0, dp(58), 1f);
-        mclp.rightMargin = dp(10);
-        topControls.addView(modeChip, mclp);
-
         appsBtn = makeCardButton("", v -> showAppPickerScreen());
         appsBtn.setId(View.generateViewId());
-        LinearLayout.LayoutParams aclp = new LinearLayout.LayoutParams(0, dp(58), 1.2f);
-        aclp.rightMargin = dp(10);
+        LinearLayout.LayoutParams aclp = new LinearLayout.LayoutParams(0, dp(56), 1.2f);
+        aclp.rightMargin = dp(12);
         topControls.addView(appsBtn, aclp);
 
         pinBtn = makeCardButton("", v -> showSetPinScreen());
         pinBtn.setId(View.generateViewId());
-        LinearLayout.LayoutParams pclp = new LinearLayout.LayoutParams(0, dp(58), 1f);
+        LinearLayout.LayoutParams pclp = new LinearLayout.LayoutParams(0, dp(56), 1f);
         topControls.addView(pinBtn, pclp);
         card.addView(topControls, tclp);
 
@@ -349,11 +344,13 @@ public final class MainActivity extends Activity {
         card.addView(footer);
 
         // Deterministic D-pad navigation
-        modeChip.setNextFocusDownId(add15Btn.getId());
+        modeToggleRow.setNextFocusDownId(pinBtn.getId());
+        appsBtn.setNextFocusUpId(modeToggleRow.getId());
+        pinBtn.setNextFocusUpId(modeToggleRow.getId());
         appsBtn.setNextFocusDownId(add15Btn.getId());
         pinBtn.setNextFocusDownId(add60Btn.getId());
 
-        add15Btn.setNextFocusUpId(modeChip.getId());
+        add15Btn.setNextFocusUpId(appsBtn.getId());
         add60Btn.setNextFocusUpId(appsBtn.getId());
         resetTimeBtn.setNextFocusUpId(pinBtn.getId());
         add15Btn.setNextFocusDownId(advToggleBtn.getId());
@@ -361,7 +358,6 @@ public final class MainActivity extends Activity {
         resetTimeBtn.setNextFocusDownId(advToggleBtn.getId());
 
         advToggleBtn.setNextFocusUpId(add15Btn.getId());
-        // Consistent UP from all 3 Advanced buttons -> always goes to advToggleBtn first
         advActionBtn.setNextFocusUpId(advToggleBtn.getId());
         advPinLenBtn.setNextFocusUpId(advToggleBtn.getId());
         advLockSettingsBtn.setNextFocusUpId(advToggleBtn.getId());
@@ -375,7 +371,69 @@ public final class MainActivity extends Activity {
         root.addView(scroll);
 
         refreshStatusAndLabels();
-        modeChip.post(modeChip::requestFocus);
+        modeToggleRow.post(modeToggleRow::requestFocus);
+    }
+
+    private LinearLayout buildPillToggle() {
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPadding(dp(14), dp(8), dp(14), dp(8));
+        row.setFocusable(true);
+        row.setFocusableInTouchMode(true);
+        row.setClickable(true);
+
+        modeStateText = new TextView(this);
+        modeStateText.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+        modeStateText.setTypeface(Typeface.DEFAULT_BOLD);
+        LinearLayout.LayoutParams ml = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        ml.rightMargin = dp(10);
+        row.addView(modeStateText, ml);
+
+        toggleTrack = new FrameLayout(this);
+        LinearLayout.LayoutParams trLp = new LinearLayout.LayoutParams(dp(48), dp(26));
+        row.addView(toggleTrack, trLp);
+
+        toggleKnob = new View(this);
+        FrameLayout.LayoutParams klp = new FrameLayout.LayoutParams(dp(20), dp(20));
+        klp.gravity = Gravity.CENTER_VERTICAL | Gravity.START;
+        klp.leftMargin = dp(3);
+        toggleTrack.addView(toggleKnob, klp);
+
+        row.setOnFocusChangeListener((v, hasFocus) -> refreshStatusAndLabels());
+        row.setOnClickListener(v -> {
+            draftEnabled = !draftEnabled;
+            refreshStatusAndLabels();
+        });
+        return row;
+    }
+
+    private void stylePillToggle(boolean focused, boolean on) {
+        GradientDrawable rowBg = new GradientDrawable();
+        rowBg.setCornerRadius(dp(18));
+        rowBg.setColor(focused ? 0xFF3F3F46 : 0xFF27272A);
+        rowBg.setStroke(dp(focused ? 2 : 1), focused ? Color.WHITE : 0x33FFFFFF);
+        modeToggleRow.setBackground(rowBg);
+
+        modeStateText.setText(on ? "ON" : "OFF");
+        modeStateText.setTextColor(on ? 0xFF4ADE80 : 0xFFA1A1AA);
+
+        GradientDrawable trackBg = new GradientDrawable();
+        trackBg.setCornerRadius(dp(13));
+        trackBg.setColor(on ? 0xFF22C55E : 0xFF52525B);
+        toggleTrack.setBackground(trackBg);
+
+        GradientDrawable knobBg = new GradientDrawable();
+        knobBg.setShape(GradientDrawable.OVAL);
+        knobBg.setColor(Color.WHITE);
+        toggleKnob.setBackground(knobBg);
+
+        FrameLayout.LayoutParams klp = (FrameLayout.LayoutParams) toggleKnob.getLayoutParams();
+        klp.gravity = Gravity.CENTER_VERTICAL | (on ? Gravity.END : Gravity.START);
+        klp.leftMargin = on ? 0 : dp(3);
+        klp.rightMargin = on ? dp(3) : 0;
+        toggleKnob.setLayoutParams(klp);
     }
 
     private void refreshStatusAndLabels() {
@@ -383,18 +441,17 @@ public final class MainActivity extends Activity {
         GradientDrawable badgeBg = new GradientDrawable();
         badgeBg.setCornerRadius(dp(14));
         if (ParentalStore.isEnabled(this)) {
-            statusBadge.setText("ACTIVE · " + ParentalStore.formatRemainingCompact(remSec) + " left");
-            statusBadge.setTextColor(remSec > 0 ? 0xFF34D399 : 0xFFF87171);
-            badgeBg.setColor(remSec > 0 ? 0x2234D399 : 0x22F87171);
+            statusBadge.setText(ParentalStore.formatRemainingCompact(remSec) + " left");
+            statusBadge.setTextColor(remSec > 0 ? 0xFF4ADE80 : 0xFFF87171);
+            badgeBg.setColor(remSec > 0 ? 0x2222C55E : 0x22EF4444);
         } else {
-            statusBadge.setText("OFF");
+            statusBadge.setText("Inactive");
             statusBadge.setTextColor(0xFFA1A1AA);
             badgeBg.setColor(0x22A1A1AA);
         }
         statusBadge.setBackground(badgeBg);
 
-        modeChip.setText("Parental Mode\n" + (draftEnabled ? "ON" : "OFF"));
-        styleCardButton(modeChip, modeChip.hasFocus(), draftEnabled);
+        stylePillToggle(modeToggleRow.hasFocus(), draftEnabled);
 
         appsBtn.setText("Protected Apps\n" + (draftApps.isEmpty() ? "Tap to pick" : draftApps.size() + " selected"));
         styleCardButton(appsBtn, appsBtn.hasFocus(), !draftApps.isEmpty());
@@ -525,16 +582,134 @@ public final class MainActivity extends Activity {
         pad.focusFirstKey();
     }
 
+    /**
+     * Compact vertical app list inside the exact same 740dp floating card size.
+     */
     private void showAppPickerScreen() {
         root.setTag("apps");
         root.removeAllViews();
 
-        ScrollView scroll = new ScrollView(this);
-        scroll.setVerticalScrollBarEnabled(false);
-
         FrameLayout wrapper = new FrameLayout(this);
-        wrapper.setPadding(dp(40), dp(26), dp(40), dp(26));
+        wrapper.setPadding(dp(40), dp(24), dp(40), dp(24));
 
+        LinearLayout card = makeFloatingCard();
+
+        TextView title = new TextView(this);
+        title.setText("Pick Protected Apps (" + draftApps.size() + " selected)");
+        title.setTextColor(Color.WHITE);
+        title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 21);
+        title.setTypeface(Typeface.DEFAULT_BOLD);
+        LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        tlp.bottomMargin = dp(12);
+        card.addView(title, tlp);
+
+        ScrollView listScroll = new ScrollView(this);
+        listScroll.setVerticalScrollBarEnabled(true);
+        LinearLayout listCol = new LinearLayout(this);
+        listCol.setOrientation(LinearLayout.VERTICAL);
+
+        List<AppItem> apps = loadInstalledTvApps();
+        View firstRow = null;
+        for (int i = 0; i < apps.size(); i++) {
+            View row = makeAppRow(apps.get(i), title);
+            if (i == 0) firstRow = row;
+            listCol.addView(row);
+        }
+        listScroll.addView(listCol);
+        LinearLayout.LayoutParams lslp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(310));
+        card.addView(listScroll, lslp);
+
+        LinearLayout footer = new LinearLayout(this);
+        footer.setOrientation(LinearLayout.HORIZONTAL);
+        footer.setGravity(Gravity.END);
+        LinearLayout.LayoutParams flp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        flp.topMargin = dp(14);
+
+        Button doneBtn = makePrimaryButton("Done", v -> showSettingsScreen());
+        footer.addView(doneBtn, new LinearLayout.LayoutParams(dp(130), dp(44)));
+        card.addView(footer, flp);
+
+        FrameLayout.LayoutParams cardLp = new FrameLayout.LayoutParams(
+                dp(740), FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.CENTER);
+        wrapper.addView(card, cardLp);
+        root.addView(wrapper);
+
+        View target = firstRow != null ? firstRow : doneBtn;
+        target.post(target::requestFocus);
+    }
+
+    private View makeAppRow(AppItem item, TextView headerTitle) {
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPadding(dp(14), dp(8), dp(14), dp(8));
+        row.setFocusable(true);
+        row.setFocusableInTouchMode(true);
+        row.setClickable(true);
+        LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(52));
+        rlp.bottomMargin = dp(8);
+        row.setLayoutParams(rlp);
+
+        ImageView iconView = new ImageView(this);
+        iconView.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        if (item.icon != null) {
+            iconView.setImageDrawable(item.icon);
+        }
+        LinearLayout.LayoutParams ilp = new LinearLayout.LayoutParams(dp(48), dp(34));
+        ilp.rightMargin = dp(14);
+        row.addView(iconView, ilp);
+
+        TextView nameTv = new TextView(this);
+        nameTv.setText(item.label);
+        nameTv.setTextColor(Color.WHITE);
+        nameTv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
+        nameTv.setTypeface(Typeface.DEFAULT_BOLD);
+        nameTv.setSingleLine(true);
+        nameTv.setEllipsize(TextUtils.TruncateAt.END);
+        row.addView(nameTv, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+
+        TextView statePill = new TextView(this);
+        statePill.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+        statePill.setTypeface(Typeface.DEFAULT_BOLD);
+        statePill.setPadding(dp(12), dp(4), dp(12), dp(4));
+        row.addView(statePill);
+
+        Runnable updateRow = () -> {
+            boolean selected = draftApps.contains(item.pkg);
+            styleAppTile(row, row.hasFocus(), selected);
+            GradientDrawable pbg = new GradientDrawable();
+            pbg.setCornerRadius(dp(10));
+            if (selected) {
+                statePill.setText("🛡 Protected");
+                statePill.setTextColor(0xFF4ADE80);
+                pbg.setColor(0x2222C55E);
+            } else {
+                statePill.setText("Off");
+                statePill.setTextColor(0xFFA1A1AA);
+                pbg.setColor(0x22A1A1AA);
+            }
+            statePill.setBackground(pbg);
+        };
+        updateRow.run();
+
+        row.setOnFocusChangeListener((v, hasFocus) -> updateRow.run());
+        row.setOnClickListener(v -> {
+            if (draftApps.contains(item.pkg)) {
+                draftApps.remove(item.pkg);
+            } else {
+                draftApps.add(item.pkg);
+            }
+            headerTitle.setText("Pick Protected Apps (" + draftApps.size() + " selected)");
+            updateRow.run();
+        });
+        return row;
+    }
+
+    private LinearLayout makeFloatingCard() {
         LinearLayout card = new LinearLayout(this);
         card.setOrientation(LinearLayout.VERTICAL);
         card.setPadding(dp(28), dp(22), dp(28), dp(22));
@@ -543,103 +718,7 @@ public final class MainActivity extends Activity {
         cardBg.setCornerRadius(dp(22));
         cardBg.setStroke(dp(1), 0x33FFFFFF);
         card.setBackground(cardBg);
-
-        TextView title = new TextView(this);
-        title.setText("Pick Protected Apps (" + draftApps.size() + " selected)");
-        title.setTextColor(Color.WHITE);
-        title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 22);
-        title.setTypeface(Typeface.DEFAULT_BOLD);
-        LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        tlp.bottomMargin = dp(14);
-        card.addView(title, tlp);
-
-        List<AppItem> apps = loadInstalledTvApps();
-        GridLayout grid = new GridLayout(this);
-        grid.setColumnCount(4);
-
-        View firstCard = null;
-        for (int i = 0; i < apps.size(); i++) {
-            AppItem item = apps.get(i);
-            View tile = makeAppTileCard(item, title);
-            if (i == 0) firstCard = tile;
-            GridLayout.LayoutParams glp = new GridLayout.LayoutParams();
-            glp.width = dp(185);
-            glp.height = dp(108);
-            glp.setMargins(dp(7), dp(7), dp(7), dp(7));
-            grid.addView(tile, glp);
-        }
-        card.addView(grid);
-
-        LinearLayout footer = new LinearLayout(this);
-        footer.setOrientation(LinearLayout.HORIZONTAL);
-        footer.setGravity(Gravity.END);
-        LinearLayout.LayoutParams flp = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        flp.topMargin = dp(16);
-
-        Button doneBtn = makePrimaryButton("Done", v -> showSettingsScreen());
-        footer.addView(doneBtn, new LinearLayout.LayoutParams(dp(140), dp(46)));
-        card.addView(footer, flp);
-
-        FrameLayout.LayoutParams cardLp = new FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.CENTER);
-        wrapper.addView(card, cardLp);
-        scroll.addView(wrapper);
-        root.addView(scroll);
-
-        View target = firstCard != null ? firstCard : doneBtn;
-        target.post(target::requestFocus);
-    }
-
-    private View makeAppTileCard(AppItem item, TextView headerTitle) {
-        LinearLayout tile = new LinearLayout(this);
-        tile.setOrientation(LinearLayout.VERTICAL);
-        tile.setGravity(Gravity.CENTER);
-        tile.setPadding(dp(10), dp(10), dp(10), dp(10));
-        tile.setFocusable(true);
-        tile.setFocusableInTouchMode(true);
-        tile.setClickable(true);
-
-        ImageView iconView = new ImageView(this);
-        iconView.setScaleType(ImageView.ScaleType.FIT_CENTER);
-        if (item.icon != null) {
-            iconView.setImageDrawable(item.icon);
-        }
-        LinearLayout.LayoutParams ilp = new LinearLayout.LayoutParams(dp(84), dp(46));
-        ilp.bottomMargin = dp(8);
-        tile.addView(iconView, ilp);
-
-        TextView nameTv = new TextView(this);
-        nameTv.setTextColor(Color.WHITE);
-        nameTv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
-        nameTv.setTypeface(Typeface.DEFAULT_BOLD);
-        nameTv.setGravity(Gravity.CENTER);
-        nameTv.setSingleLine(true);
-        nameTv.setEllipsize(TextUtils.TruncateAt.END);
-        tile.addView(nameTv);
-
-        Runnable updateTile = () -> {
-            boolean selected = draftApps.contains(item.pkg);
-            nameTv.setText((selected ? "🛡 " : "") + item.label);
-            styleAppTile(tile, tile.hasFocus(), selected);
-        };
-        updateTile.run();
-
-        tile.setOnFocusChangeListener((v, hasFocus) -> {
-            tile.animate().scaleX(hasFocus ? 1.05f : 1.0f).scaleY(hasFocus ? 1.05f : 1.0f).setDuration(100).start();
-            updateTile.run();
-        });
-        tile.setOnClickListener(v -> {
-            if (draftApps.contains(item.pkg)) {
-                draftApps.remove(item.pkg);
-            } else {
-                draftApps.add(item.pkg);
-            }
-            headerTitle.setText("Pick Protected Apps (" + draftApps.size() + " selected)");
-            updateTile.run();
-        });
-        return tile;
+        return card;
     }
 
     private List<AppItem> loadInstalledTvApps() {
@@ -752,13 +831,13 @@ public final class MainActivity extends Activity {
         b.setTextColor(Color.WHITE);
     }
 
-    private void styleAppTile(View tile, boolean focused, boolean selected) {
+    private void styleAppTile(View row, boolean focused, boolean selected) {
         GradientDrawable d = new GradientDrawable();
-        d.setCornerRadius(dp(14));
-        d.setColor(focused ? 0xFF3F3F46 : (selected ? 0x33F59E0B : 0xFF27272A));
-        d.setStroke(dp(focused ? 2 : (selected ? 2 : 1)),
-                focused ? Color.WHITE : (selected ? 0xFFF59E0B : 0x22FFFFFF));
-        tile.setBackground(d);
+        d.setCornerRadius(dp(12));
+        d.setColor(focused ? 0xFF3F3F46 : (selected ? 0x2222C55E : 0xFF27272A));
+        d.setStroke(dp(focused ? 2 : 1),
+                focused ? Color.WHITE : (selected ? 0xFF22C55E : 0x22FFFFFF));
+        row.setBackground(d);
     }
 
     private void styleAlertPill(Button b, boolean focused) {
