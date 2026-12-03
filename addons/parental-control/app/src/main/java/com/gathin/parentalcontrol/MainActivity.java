@@ -36,7 +36,7 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * Modern, floating-card TV setup & Parent Control panel.
+ * Translucent floating-card TV setup & Parent Control panel over the Home screen.
  * Preserves D-pad focus on in-place edits and renders visual app icon cards without package paths.
  */
 public final class MainActivity extends Activity {
@@ -56,7 +56,6 @@ public final class MainActivity extends Activity {
     private boolean draftLockSettings;
     private boolean showAdvanced = false;
 
-    // In-place UI refs so focus never jumps
     private TextView statusBadge;
     private Button modeChip;
     private Button appsBtn;
@@ -73,11 +72,7 @@ public final class MainActivity extends Activity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         root = new FrameLayout(this);
-        GradientDrawable backdrop = new GradientDrawable(
-                GradientDrawable.Orientation.TL_BR,
-                new int[]{0xFF070B14, 0xFF0F172A, 0xFF0B1324}
-        );
-        root.setBackground(backdrop);
+        root.setBackgroundColor(0x8A040812);
         setContentView(root);
 
         loadDraft();
@@ -99,6 +94,16 @@ public final class MainActivity extends Activity {
         }
     }
 
+    @Override
+    public void onBackPressed() {
+        Object tag = root.getTag();
+        if ("apps".equals(tag) || "setpin".equals(tag)) {
+            showSettingsScreen();
+            return;
+        }
+        super.onBackPressed();
+    }
+
     private void loadDraft() {
         draftEnabled = ParentalStore.isEnabled(this);
         draftApps = ParentalStore.getProtectedPackages(this);
@@ -117,7 +122,7 @@ public final class MainActivity extends Activity {
         padRef[0] = new PinPadView(
                 this,
                 "Parental Control",
-                "Enter Parent PIN to open settings",
+                "Enter Parent PIN",
                 ParentalStore.getPinLength(this),
                 new PinPadView.Listener() {
                     @Override
@@ -151,26 +156,29 @@ public final class MainActivity extends Activity {
         scroll.setVerticalScrollBarEnabled(false);
 
         FrameLayout wrapper = new FrameLayout(this);
-        wrapper.setPadding(dp(40), dp(28), dp(40), dp(28));
+        wrapper.setPadding(dp(40), dp(26), dp(40), dp(26));
 
         LinearLayout card = new LinearLayout(this);
         card.setOrientation(LinearLayout.VERTICAL);
-        card.setPadding(dp(30), dp(24), dp(30), dp(24));
+        card.setPadding(dp(28), dp(22), dp(28), dp(22));
         GradientDrawable cardBg = new GradientDrawable();
-        cardBg.setColor(0xEE111827);
+        cardBg.setColor(0xE00F172A);
         cardBg.setCornerRadius(dp(22));
-        cardBg.setStroke(dp(1), 0x4438BDF8);
+        cardBg.setStroke(dp(1), 0x44F59E0B);
         card.setBackground(cardBg);
 
         // Header
         LinearLayout header = new LinearLayout(this);
         header.setOrientation(LinearLayout.HORIZONTAL);
         header.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout.LayoutParams hlp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        hlp.bottomMargin = dp(16);
 
         TextView title = new TextView(this);
         title.setText("🛡  Parental Control");
         title.setTextColor(Color.WHITE);
-        title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 24);
+        title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 23);
         title.setTypeface(Typeface.DEFAULT_BOLD);
         header.addView(title, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
 
@@ -179,24 +187,14 @@ public final class MainActivity extends Activity {
         statusBadge.setTypeface(Typeface.DEFAULT_BOLD);
         statusBadge.setPadding(dp(14), dp(6), dp(14), dp(6));
         header.addView(statusBadge);
-        card.addView(header);
-
-        TextView sub = new TextView(this);
-        sub.setText("Offline screen-time limit & app PIN lock");
-        sub.setTextColor(0xFF94A3B8);
-        sub.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
-        LinearLayout.LayoutParams subLp = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        subLp.topMargin = dp(2);
-        subLp.bottomMargin = dp(16);
-        card.addView(sub, subLp);
+        card.addView(header, hlp);
 
         // Permission banners if missing
         if (!Settings.canDrawOverlays(this)) {
             card.addView(makeAlertPill("⚠  Grant 'Display over other apps' permission", v -> openOverlaySettings()));
         }
         if (!ParentalGuardService.isServiceEnabled(this)) {
-            card.addView(makeAlertPill("⚠  Enable 'Parental Control Guard' in TV Accessibility", v -> openAccessibilitySettings()));
+            card.addView(makeAlertPill("⚠  Enable 'Parental Control Guard' in Accessibility", v -> openAccessibilitySettings()));
         }
 
         // Top control row: Mode + Apps + PIN
@@ -224,9 +222,9 @@ public final class MainActivity extends Activity {
         topControls.addView(pinBtn, pclp);
         card.addView(topControls, tclp);
 
-        // Screen time chip bar (no jumping!)
+        // Screen time chip bar
         TextView timeLabel = new TextView(this);
-        timeLabel.setText("TOTAL SCREEN TIME (SHARED ACROSS SELECTED APPS)");
+        timeLabel.setText("SCREEN TIME");
         timeLabel.setTextColor(0xFF94A3B8);
         timeLabel.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
         timeLabel.setTypeface(Typeface.DEFAULT_BOLD);
@@ -268,7 +266,7 @@ public final class MainActivity extends Activity {
             quickRow.addView(qLbl, qllp);
 
             for (int addM : new int[]{15, 30, 60}) {
-                Button qb = makeTimeActionChip("+ " + ParentalStore.formatMinutesLabel(addM), v -> {
+                Button qb = makeSmallChip("+ " + ParentalStore.formatMinutesLabel(addM), v -> {
                     ParentalStore.addTimeMinutes(this, addM);
                     Toast.makeText(this, "Added " + ParentalStore.formatMinutesLabel(addM), Toast.LENGTH_SHORT).show();
                     refreshStatusAndLabels();
@@ -383,13 +381,21 @@ public final class MainActivity extends Activity {
         }
 
         advToggleBtn.setText(showAdvanced ? "Hide Advanced ▴" : "Advanced Options ▾");
+        styleSmallChip(advToggleBtn, advToggleBtn.hasFocus());
+
         advActionBtn.setText("On Time Up: " + (draftAction == ParentalStore.ACTION_TURN_OFF_TV ? "Turn off TV" : "Go Home"));
+        styleCardButton(advActionBtn, advActionBtn.hasFocus(), draftAction == ParentalStore.ACTION_TURN_OFF_TV);
+
         advPinLenBtn.setText("PIN: " + draftPinLength + " digits");
+        styleCardButton(advPinLenBtn, advPinLenBtn.hasFocus(), draftPinLength == 6);
+
         advLockSettingsBtn.setText("Lock Settings: " + (draftLockSettings ? "ON" : "OFF"));
+        styleCardButton(advLockSettingsBtn, advLockSettingsBtn.hasFocus(), draftLockSettings);
 
         saveBtn.setText(draftEnabled
                 ? "Save & Start (" + ParentalStore.formatMinutesLabel(draftMinutes) + ")"
                 : "Save Settings");
+        stylePrimary(saveBtn, saveBtn.hasFocus());
     }
 
     private void openOverlaySettings() {
@@ -486,27 +492,27 @@ public final class MainActivity extends Activity {
         ScrollView scroll = new ScrollView(this);
         scroll.setVerticalScrollBarEnabled(false);
 
-        LinearLayout container = new LinearLayout(this);
-        container.setOrientation(LinearLayout.VERTICAL);
-        container.setPadding(dp(48), dp(28), dp(48), dp(28));
+        FrameLayout wrapper = new FrameLayout(this);
+        wrapper.setPadding(dp(40), dp(26), dp(40), dp(26));
 
-        LinearLayout header = new LinearLayout(this);
-        header.setOrientation(LinearLayout.HORIZONTAL);
-        header.setGravity(Gravity.CENTER_VERTICAL);
-        LinearLayout.LayoutParams hlp = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        hlp.bottomMargin = dp(18);
+        LinearLayout card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setPadding(dp(28), dp(22), dp(28), dp(22));
+        GradientDrawable cardBg = new GradientDrawable();
+        cardBg.setColor(0xE00F172A);
+        cardBg.setCornerRadius(dp(22));
+        cardBg.setStroke(dp(1), 0x44F59E0B);
+        card.setBackground(cardBg);
 
         TextView title = new TextView(this);
         title.setText("Pick Protected Apps (" + draftApps.size() + " selected)");
         title.setTextColor(Color.WHITE);
-        title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 24);
+        title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 22);
         title.setTypeface(Typeface.DEFAULT_BOLD);
-        header.addView(title, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
-
-        Button doneBtn = makePrimaryButton("Done", v -> showSettingsScreen());
-        header.addView(doneBtn, new LinearLayout.LayoutParams(dp(120), dp(44)));
-        container.addView(header, hlp);
+        LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        tlp.bottomMargin = dp(14);
+        card.addView(title, tlp);
 
         List<AppItem> apps = loadInstalledTvApps();
         GridLayout grid = new GridLayout(this);
@@ -515,16 +521,32 @@ public final class MainActivity extends Activity {
         View firstCard = null;
         for (int i = 0; i < apps.size(); i++) {
             AppItem item = apps.get(i);
-            View card = makeAppTileCard(item, title);
-            if (i == 0) firstCard = card;
+            View tile = makeAppTileCard(item, title);
+            if (i == 0) firstCard = tile;
             GridLayout.LayoutParams glp = new GridLayout.LayoutParams();
-            glp.width = dp(200);
-            glp.height = dp(116);
-            glp.setMargins(dp(8), dp(8), dp(8), dp(8));
-            grid.addView(card, glp);
+            glp.width = dp(185);
+            glp.height = dp(108);
+            glp.setMargins(dp(7), dp(7), dp(7), dp(7));
+            grid.addView(tile, glp);
         }
-        container.addView(grid);
-        scroll.addView(container);
+        card.addView(grid);
+
+        // Done button at the bottom
+        LinearLayout footer = new LinearLayout(this);
+        footer.setOrientation(LinearLayout.HORIZONTAL);
+        footer.setGravity(Gravity.END);
+        LinearLayout.LayoutParams flp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        flp.topMargin = dp(16);
+
+        Button doneBtn = makePrimaryButton("Done", v -> showSettingsScreen());
+        footer.addView(doneBtn, new LinearLayout.LayoutParams(dp(140), dp(46)));
+        card.addView(footer, flp);
+
+        FrameLayout.LayoutParams cardLp = new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.CENTER);
+        wrapper.addView(card, cardLp);
+        scroll.addView(wrapper);
         root.addView(scroll);
 
         View target = firstCard != null ? firstCard : doneBtn;
@@ -535,7 +557,7 @@ public final class MainActivity extends Activity {
         LinearLayout tile = new LinearLayout(this);
         tile.setOrientation(LinearLayout.VERTICAL);
         tile.setGravity(Gravity.CENTER);
-        tile.setPadding(dp(12), dp(10), dp(12), dp(10));
+        tile.setPadding(dp(10), dp(10), dp(10), dp(10));
         tile.setFocusable(true);
         tile.setFocusableInTouchMode(true);
         tile.setClickable(true);
@@ -545,7 +567,7 @@ public final class MainActivity extends Activity {
         if (item.icon != null) {
             iconView.setImageDrawable(item.icon);
         }
-        LinearLayout.LayoutParams ilp = new LinearLayout.LayoutParams(dp(88), dp(48));
+        LinearLayout.LayoutParams ilp = new LinearLayout.LayoutParams(dp(84), dp(46));
         ilp.bottomMargin = dp(8);
         tile.addView(iconView, ilp);
 
@@ -635,11 +657,6 @@ public final class MainActivity extends Activity {
         return b;
     }
 
-    private Button makeTimeActionChip(String text, View.OnClickListener click) {
-        Button b = makeSmallChip(text, click);
-        return b;
-    }
-
     private Button makeCardButton(String text, View.OnClickListener click) {
         Button b = new Button(this);
         b.setText(text);
@@ -706,8 +723,8 @@ public final class MainActivity extends Activity {
     private void styleCardButton(Button b, boolean focused, boolean active) {
         GradientDrawable d = new GradientDrawable();
         d.setCornerRadius(dp(14));
-        d.setColor(focused ? 0xFF1E3A5F : (active ? 0xFF132A3E : 0xFF1E293B));
-        d.setStroke(dp(focused ? 2 : 1), focused ? Color.WHITE : (active ? 0xFF38BDF8 : 0x33FFFFFF));
+        d.setColor(focused ? 0xFF1E3A5F : (active ? 0x33F59E0B : 0xFF1E293B));
+        d.setStroke(dp(focused ? 2 : 1), focused ? Color.WHITE : (active ? 0xFFF59E0B : 0x33FFFFFF));
         b.setBackground(d);
         b.setTextColor(Color.WHITE);
     }
@@ -715,30 +732,35 @@ public final class MainActivity extends Activity {
     private void styleTimeChip(Button b, boolean focused, boolean selected) {
         GradientDrawable d = new GradientDrawable();
         d.setCornerRadius(dp(20));
-        if (selected) {
-            d.setColor(0xFF38BDF8);
+        if (focused) {
+            d.setColor(0xFFF59E0B);
+            d.setStroke(dp(2), Color.WHITE);
             b.setTextColor(0xFF0B1120);
+        } else if (selected) {
+            d.setColor(0x33F59E0B);
+            d.setStroke(dp(2), 0xFFF59E0B);
+            b.setTextColor(0xFFFBBF24);
         } else {
-            d.setColor(focused ? 0xFF1E3A5F : 0xFF1E293B);
+            d.setColor(0xFF1E293B);
+            d.setStroke(dp(1), 0x33FFFFFF);
             b.setTextColor(Color.WHITE);
         }
-        d.setStroke(dp(focused ? 2 : 1), focused ? Color.WHITE : (selected ? 0xFF7DD3FC : 0x33FFFFFF));
         b.setBackground(d);
     }
 
     private void styleAppTile(View tile, boolean focused, boolean selected) {
         GradientDrawable d = new GradientDrawable();
         d.setCornerRadius(dp(14));
-        d.setColor(focused ? 0xFF1E3A5F : (selected ? 0xFF132A3E : 0xFF1E293B));
+        d.setColor(focused ? 0xFF1E3A5F : (selected ? 0x33F59E0B : 0xFF1E293B));
         d.setStroke(dp(focused ? 2 : (selected ? 2 : 1)),
-                focused ? Color.WHITE : (selected ? 0xFF38BDF8 : 0x22FFFFFF));
+                focused ? Color.WHITE : (selected ? 0xFFF59E0B : 0x22FFFFFF));
         tile.setBackground(d);
     }
 
     private void styleAlertPill(Button b, boolean focused) {
         GradientDrawable d = new GradientDrawable();
         d.setCornerRadius(dp(12));
-        d.setColor(focused ? 0xFF92400E : 0xFF451A03);
+        d.setColor(focused ? 0xFF92400E : 0xCC451A03);
         d.setStroke(dp(focused ? 2 : 1), focused ? Color.WHITE : 0xFFF59E0B);
         b.setBackground(d);
         b.setTextColor(Color.WHITE);
@@ -756,7 +778,7 @@ public final class MainActivity extends Activity {
     private void stylePrimary(Button b, boolean focused) {
         GradientDrawable d = new GradientDrawable();
         d.setCornerRadius(dp(12));
-        d.setColor(focused ? 0xFF7DD3FC : 0xFF38BDF8);
+        d.setColor(focused ? 0xFFFCD34D : 0xFFF59E0B);
         d.setStroke(dp(focused ? 2 : 0), Color.WHITE);
         b.setBackground(d);
         b.setTextColor(0xFF0B1120);
