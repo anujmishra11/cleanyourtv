@@ -352,9 +352,9 @@ public final class ParentalGuardService extends AccessibilityService {
         card.setPadding(pad, pad, pad, pad);
 
         GradientDrawable bg = new GradientDrawable();
-        bg.setColor(0xF00F172A);
+        bg.setColor(0xEE18181B);
         bg.setCornerRadius(dp(18));
-        bg.setStroke(dp(2), 0x5538BDF8);
+        bg.setStroke(dp(1), 0x44FFFFFF);
         card.setBackground(bg);
 
         TextView title = new TextView(this);
@@ -448,10 +448,10 @@ public final class ParentalGuardService extends AccessibilityService {
     private void styleActionBtn(Button b, boolean focused) {
         GradientDrawable d = new GradientDrawable();
         d.setCornerRadius(dp(10));
-        d.setColor(focused ? 0xFF38BDF8 : 0xFF1E293B);
-        d.setStroke(dp(focused ? 2 : 1), focused ? Color.WHITE : 0x44FFFFFF);
+        d.setColor(focused ? 0xFFF59E0B : 0xFF27272A);
+        d.setStroke(dp(focused ? 2 : 1), focused ? Color.WHITE : 0x33FFFFFF);
         b.setBackground(d);
-        b.setTextColor(focused ? 0xFF0F172A : Color.WHITE);
+        b.setTextColor(focused ? 0xFF18181B : Color.WHITE);
     }
 
     private void hideGateOverlay() {

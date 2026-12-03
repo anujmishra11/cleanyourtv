@@ -40,9 +40,9 @@ final class PinPadView extends LinearLayout {
         setPadding(pad, pad, pad, pad);
 
         GradientDrawable cardBg = new GradientDrawable();
-        cardBg.setColor(0xF00F172A);
+        cardBg.setColor(0xEE18181B);
         cardBg.setCornerRadius(dp(18));
-        cardBg.setStroke(dp(2), 0x5538BDF8);
+        cardBg.setStroke(dp(1), 0x44FFFFFF);
         setBackground(cardBg);
 
         TextView tvTitle = new TextView(context);
@@ -171,10 +171,10 @@ final class PinPadView extends LinearLayout {
     private void styleKey(Button b, boolean focused) {
         GradientDrawable d = new GradientDrawable();
         d.setCornerRadius(dp(10));
-        d.setColor(focused ? 0xFF38BDF8 : 0xFF1E293B);
-        d.setStroke(dp(focused ? 2 : 1), focused ? Color.WHITE : 0x44FFFFFF);
+        d.setColor(focused ? 0xFFF59E0B : 0xFF27272A);
+        d.setStroke(dp(focused ? 2 : 1), focused ? Color.WHITE : 0x33FFFFFF);
         b.setBackground(d);
-        b.setTextColor(focused ? 0xFF0F172A : Color.WHITE);
+        b.setTextColor(focused ? 0xFF18181B : Color.WHITE);
     }
 
     private int dp(int v) {

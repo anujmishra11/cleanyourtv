@@ -79,7 +79,7 @@ final class ParentalStore {
     }
 
     static int getAllocatedMinutes(Context c) {
-        return prefs(c).getInt(KEY_ALLOCATED_MIN, 60);
+        return prefs(c).getInt(KEY_ALLOCATED_MIN, 0);
     }
 
     static void setAllocatedMinutes(Context c, int minutes) {
@@ -145,12 +145,10 @@ final class ParentalStore {
     }
 
     static String formatMinutesLabel(int minutes) {
-        if (minutes < 60) {
-            return minutes + " min";
-        }
-        int h = minutes / 60;
-        int m = minutes % 60;
-        return m == 0 ? (h + (h == 1 ? " hr" : " hrs")) : (h + "h " + m + "m");
+        int m = Math.max(0, minutes);
+        int h = m / 60;
+        int remM = m % 60;
+        return String.format(Locale.US, "%02dh %02dm", h, remM);
     }
 
     static String formatRemainingCompact(int totalSec) {
